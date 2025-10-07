@@ -39,6 +39,8 @@ export function CustomizationSidebar({
   setCustomization,
 }: CustomizationSidebarProps) {
     const { toast } = useToast();
+    const currentView = customization.capView;
+    const currentCustoms = customization.customizationsByView[currentView];
 
     const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (e.target.files && e.target.files[0]) {
@@ -55,11 +57,17 @@ export function CustomizationSidebar({
             reader.onload = (event) => {
                 if (event.target?.result) {
                     setCustomization((prev) => ({
-                        ...prev,
-                        customLogo: {
-                            ...prev.customLogo,
+                      ...prev,
+                      customizationsByView: {
+                        ...prev.customizationsByView,
+                        [currentView]: {
+                          ...prev.customizationsByView[currentView],
+                          customLogo: {
+                            ...prev.customizationsByView[currentView].customLogo,
                             src: event.target!.result as string,
+                          },
                         },
+                      },
                     }));
                 }
             };
@@ -77,13 +85,20 @@ export function CustomizationSidebar({
     const handleResetLogo = () => {
       setCustomization((prev) => ({
         ...prev,
-        customLogo: {
-          src: null,
-          size: 25,
-          rotation: 0,
-          position: { x: 50, y: 65 },
+        customizationsByView: {
+          ...prev.customizationsByView,
+          [currentView]: {
+            ...prev.customizationsByView[currentView],
+            customLogo: {
+              ...prev.customizationsByView[currentView].customLogo,
+              src: null,
+              size: 25,
+              rotation: 0,
+              position: { x: 50, y: 65 },
+            },
+          },
         },
-      }))
+      }));
       const fileInput = document.getElementById('logo-upload') as HTMLInputElement;
       if (fileInput) fileInput.value = '';
     }
@@ -91,7 +106,7 @@ export function CustomizationSidebar({
   return (
     <aside className="w-full p-4 md:p-6 bg-card rounded-lg shadow-lg h-full">
         <h2 className="text-2xl font-bold mb-4">Customize Your Cap</h2>
-      <Accordion type="multiple" defaultValue={["model", "view", "text"]} className="w-full">
+      <Accordion type="multiple" defaultValue={["model", "view", "text", "logo"]} className="w-full">
         {/* Model Selection */}
         <AccordionItem value="model">
           <AccordionTrigger>Cap Model</AccordionTrigger>
@@ -140,11 +155,14 @@ export function CustomizationSidebar({
           <AccordionContent className="space-y-4 pt-4">
             <Input
               placeholder="Your Text Here"
-              value={customization.customText.content}
+              value={currentCustoms.customText.content}
               onChange={(e) =>
                 setCustomization((prev) => ({
                   ...prev,
-                  customText: { ...prev.customText, content: e.target.value },
+                  customizationsByView: {
+                    ...prev.customizationsByView,
+                    [currentView]: { ...prev.customizationsByView[currentView], customText: { ...prev.customizationsByView[currentView].customText, content: e.target.value } },
+                  },
                 }))
               }
             />
@@ -152,12 +170,15 @@ export function CustomizationSidebar({
                 <div>
                     <Label>Font</Label>
                     <Select
-                        value={customization.customText.font}
+                        value={currentCustoms.customText.font}
                         onValueChange={(value) =>
-                        setCustomization((prev) => ({
+                          setCustomization((prev) => ({
                             ...prev,
-                            customText: { ...prev.customText, font: value as any },
-                        }))
+                            customizationsByView: {
+                              ...prev.customizationsByView,
+                              [currentView]: { ...prev.customizationsByView[currentView], customText: { ...prev.customizationsByView[currentView].customText, font: value as any } },
+                            },
+                          }))
                         }
                     >
                         <SelectTrigger><SelectValue /></SelectTrigger>
@@ -170,14 +191,17 @@ export function CustomizationSidebar({
                 </div>
                 <div>
                     <Label>Style</Label>
-                    <ToggleGroup type="multiple" value={(customization.customText.bold ? ['bold'] : []).concat(customization.customText.italic ? ['italic'] : [])} onValueChange={(value) => {
+                    <ToggleGroup type="multiple" value={(currentCustoms.customText.bold ? ['bold'] : []).concat(currentCustoms.customText.italic ? ['italic'] : [])} onValueChange={(value) => {
                         setCustomization(prev => ({
                             ...prev,
-                            customText: {
-                                ...prev.customText,
+                            customizationsByView: {
+                              ...prev.customizationsByView,
+                              [currentView]: { ...prev.customizationsByView[currentView], customText: {
+                                ...prev.customizationsByView[currentView].customText,
                                 bold: value.includes('bold'),
                                 italic: value.includes('italic')
-                            }
+                              } },
+                            },
                         }))
                     }} className="w-full">
                         <ToggleGroupItem value="bold" aria-label="Bold" className="w-1/2"><Bold className="h-4 w-4" /></ToggleGroupItem>
@@ -186,32 +210,22 @@ export function CustomizationSidebar({
                 </div>
             </div>
             <div>
-              <Label>Font Size: {customization.customText.size}px</Label>
+              <Label>Font Size: {currentCustoms.customText.size}px</Label>
               <Slider
                 min={12}
                 max={72}
                 step={1}
-                value={[customization.customText.size]}
+                value={[currentCustoms.customText.size]}
                 onValueChange={(value) =>
                   setCustomization((prev) => ({
                     ...prev,
-                    customText: { ...prev.customText, size: value[0] },
+                    customizationsByView: {
+                      ...prev.customizationsByView,
+                      [currentView]: { ...prev.customizationsByView[currentView], customText: { ...prev.customizationsByView[currentView].customText, size: value[0] } },
+                    },
                   }))
                 }
               />
-            </div>
-            <div>
-                <Label>Position</Label>
-                <div className="space-y-2 pt-2">
-                     <div className="flex items-center gap-2">
-                        <span className="w-4 text-sm text-muted-foreground">X</span>
-                        <Slider min={0} max={100} step={1} value={[customization.customText.position.x]} onValueChange={v => setCustomization(p => ({...p, customText: {...p.customText, position: {...p.customText.position, x: v[0]}}}))} />
-                     </div>
-                     <div className="flex items-center gap-2">
-                        <span className="w-4 text-sm text-muted-foreground">Y</span>
-                        <Slider min={0} max={100} step={1} value={[customization.customText.position.y]} onValueChange={v => setCustomization(p => ({...p, customText: {...p.customText, position: {...p.customText.position, y: v[0]}}}))} />
-                     </div>
-                </div>
             </div>
           </AccordionContent>
         </AccordionItem>
@@ -228,33 +242,20 @@ export function CustomizationSidebar({
                     </label>
                 </Button>
                 <Input id="logo-upload" type="file" accept="image/png, image/jpeg, image/svg+xml" className="hidden" onChange={handleLogoUpload}/>
-                <Button variant="ghost" size="icon" onClick={handleResetLogo} disabled={!customization.customLogo.src}>
+                <Button variant="ghost" size="icon" onClick={handleResetLogo} disabled={!currentCustoms.customLogo.src}>
                     <RotateCcw className="h-4 w-4"/>
                     <span className="sr-only">Reset Logo</span>
                 </Button>
              </div>
-            {customization.customLogo.src && (
+            {currentCustoms.customLogo.src && (
                 <>
                     <div>
-                        <Label>Size: {customization.customLogo.size}%</Label>
-                        <Slider min={5} max={80} step={1} value={[customization.customLogo.size]} onValueChange={v => setCustomization(p => ({...p, customLogo: {...p.customLogo, size: v[0]}}))} />
+                        <Label>Size: {currentCustoms.customLogo.size}%</Label>
+                        <Slider min={5} max={80} step={1} value={[currentCustoms.customLogo.size]} onValueChange={v => setCustomization(p => ({ ...p, customizationsByView: { ...p.customizationsByView, [currentView]: { ...p.customizationsByView[currentView], customLogo: { ...p.customizationsByView[currentView].customLogo, size: v[0] } } } }))} />
                     </div>
                     <div>
-                        <Label>Rotation: {customization.customLogo.rotation}°</Label>
-                        <Slider min={-180} max={180} step={1} value={[customization.customLogo.rotation]} onValueChange={v => setCustomization(p => ({...p, customLogo: {...p.customLogo, rotation: v[0]}}))} />
-                    </div>
-                     <div>
-                        <Label>Position</Label>
-                        <div className="space-y-2 pt-2">
-                            <div className="flex items-center gap-2">
-                                <span className="w-4 text-sm text-muted-foreground">X</span>
-                                <Slider min={0} max={100} step={1} value={[customization.customLogo.position.x]} onValueChange={v => setCustomization(p => ({...p, customLogo: {...p.customLogo, position: {...p.customLogo.position, x: v[0]}}}))} />
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <span className="w-4 text-sm text-muted-foreground">Y</span>
-                                <Slider min={0} max={100} step={1} value={[customization.customLogo.position.y]} onValueChange={v => setCustomization(p => ({...p, customLogo: {...p.customLogo, position: {...p.customLogo.position, y: v[0]}}}))} />
-                            </div>
-                        </div>
+                        <Label>Rotation: {currentCustoms.customLogo.rotation}°</Label>
+                        <Slider min={-180} max={180} step={1} value={[currentCustoms.customLogo.rotation]} onValueChange={v => setCustomization(p => ({ ...p, customizationsByView: { ...p.customizationsByView, [currentView]: { ...p.customizationsByView[currentView], customLogo: { ...p.customizationsByView[currentView].customLogo, rotation: v[0] } } } }))} />
                     </div>
                 </>
             )}

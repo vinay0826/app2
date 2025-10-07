@@ -5,20 +5,36 @@ import { capModels } from '@/lib/data';
 import { getPlaceholderImage } from '@/lib/placeholder-images';
 import { Card } from '@/components/ui/card';
 import React, { useMemo, useState, useRef, useEffect, useCallback } from 'react';
-import type { CustomizationState } from '@/lib/types';
+import type { CustomizationState, SetCustomizationState, CapView, CustomizationsForView, CapModelId } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { toast } from '@/hooks/use-toast';
+
 
 interface CapPreviewProps {
-  customization: CustomizationState;
+  capModel: CapModelId;
+  capView: CapView;
+  customizations: CustomizationsForView;
+  setCustomization: SetCustomizationState;
 }
 
-export function CapPreview({ customization }: CapPreviewProps) {
-  const { capModel, capView, customText, customLogo } = customization;
-
+export function CapPreview({ capModel, capView, customizations, setCustomization }: CapPreviewProps) {
   const currentModel = useMemo(() => capModels.find((m) => m.id === capModel), [capModel]);
   const imageId = currentModel?.views[capView];
   const image = useMemo(() => imageId ? getPlaceholderImage(imageId) : undefined, [imageId]);
   const [activeElement, setActiveElement] = useState<'text' | 'logo' | 'none'>('none');
+  const { customText, customLogo } = customizations;
+
+  const handleUpdatePosition = (type: 'text' | 'logo', newPosition: { x: number, y: number }) => {
+    setCustomization(prev => {
+        const newCustomizations = { ...prev.customizationsByView };
+        if (type === 'text') {
+            newCustomizations[capView].customText.position = newPosition;
+        } else {
+            newCustomizations[capView].customLogo.position = newPosition;
+        }
+        return { ...prev, customizationsByView: newCustomizations };
+    });
+};
 
   return (
     <Card 
@@ -41,23 +57,28 @@ export function CapPreview({ customization }: CapPreviewProps) {
             priority
             draggable={false}
           />
-          <CustomElement
-            id="text"
-            type="text"
-            customization={customization.customText}
-            isActive={activeElement === 'text'}
-            onClick={() => setActiveElement('text')}
-          >
-            {customText.content}
-          </CustomElement>
+
+          {customText.content && (
+            <CustomElement
+              id={`text-${capView}`}
+              type="text"
+              customization={customText}
+              isActive={activeElement === 'text'}
+              onClick={() => setActiveElement('text')}
+              onUpdatePosition={(pos) => handleUpdatePosition('text', pos)}
+            >
+              {customText.content}
+            </CustomElement>
+          )}
 
           {customLogo.src && (
             <CustomElement
-                id="logo"
+                id={`logo-${capView}`}
                 type="logo"
-                customization={customization.customLogo}
+                customization={customLogo}
                 isActive={activeElement === 'logo'}
                 onClick={() => setActiveElement('logo')}
+                onUpdatePosition={(pos) => handleUpdatePosition('logo', pos)}
             >
                 <Image
                   src={customLogo.src}
@@ -77,12 +98,13 @@ export function CapPreview({ customization }: CapPreviewProps) {
 }
 
 // A generic component for draggable and resizable elements
-function CustomElement({ id, type, customization, isActive, onClick, children }: {
+function CustomElement({ id, type, customization, isActive, onClick, onUpdatePosition, children }: {
     id: string;
     type: 'text' | 'logo';
     customization: any;
     isActive: boolean;
     onClick: () => void;
+    onUpdatePosition: (position: { x: number, y: number }) => void;
     children: React.ReactNode;
 }) {
     const containerRef = useRef<HTMLDivElement>(null);
@@ -106,26 +128,48 @@ function CustomElement({ id, type, customization, isActive, onClick, children }:
         if (!parent) return;
 
         const parentRect = parent.getBoundingClientRect();
-        const newX = ((e.clientX - parentRect.left) / parentRect.width) * 100;
-        const newY = ((e.clientY - parentRect.top) / parentRect.height) * 100;
         
-        const el = document.getElementById(id);
-        if (el) {
-          const newPosition = {x: Math.max(0, Math.min(100, newX)), y: Math.max(0, Math.min(100, newY))};
-          if(type === 'text') {
-            el.style.left = `${newPosition.x}%`;
-            el.style.top = `${newPosition.y}%`;
-          } else { // logo
-            el.style.left = `${newPosition.x}%`;
-            el.style.top = `${newPosition.y}%`;
-          }
-        }
+        const elementRect = containerRef.current.getBoundingClientRect();
+        
+        // Calculate new position based on cursor, constrained to parent boundaries
+        let newX = ((e.clientX - parentRect.left) / parentRect.width) * 100;
+        let newY = ((e.clientY - parentRect.top) / parentRect.height) * 100;
 
-    }, [isDragging, id, type]);
+        // Constrain the element to stay within the parent bounds
+        const halfWidth = (elementRect.width / parentRect.width) * 50;
+        const halfHeight = (elementRect.height / parentRect.height) * 50;
+
+        newX = Math.max(halfWidth, Math.min(100 - halfWidth, newX));
+        newY = Math.max(halfHeight, Math.min(100 - halfHeight, newY));
+
+        const newPosition = { x: newX, y: newY };
+        
+        containerRef.current.style.left = `${newPosition.x}%`;
+        containerRef.current.style.top = `${newPosition.y}%`;
+
+    }, [isDragging]);
 
     const handleMouseUp = useCallback(() => {
+        if (!isDragging || !containerRef.current) return;
         setIsDragging(false);
-    }, []);
+        const parent = containerRef.current.parentElement;
+        if (!parent) return;
+
+        const parentRect = parent.getBoundingClientRect();
+        const elementRect = containerRef.current.getBoundingClientRect();
+
+        const newX = ((elementRect.left + elementRect.width / 2 - parentRect.left) / parentRect.width) * 100;
+        const newY = ((elementRect.top + elementRect.height / 2 - parentRect.top) / parentRect.height) * 100;
+
+        onUpdatePosition({ x: newX, y: newY });
+
+        toast({
+            title: "Position Updated",
+            description: `${type === 'text' ? 'Text' : 'Logo'} position saved.`,
+            duration: 2000,
+        });
+
+    }, [isDragging, onUpdatePosition, type]);
 
     useEffect(() => {
         if (isDragging) {
@@ -149,12 +193,12 @@ function CustomElement({ id, type, customization, isActive, onClick, children }:
         fontFamily: `'${customization.font}', sans-serif`,
         color: 'white',
         textShadow: '0 0 5px rgba(0,0,0,0.7)',
-        whiteSpace: 'pre-wrap',
-        width: '80%',
+        whiteSpace: 'pre',
     } : {};
 
     const logoStyles = type === 'logo' ? {
         width: `${customization.size}%`,
+        aspectRatio: '1 / 1', // Keep logo proportional
         transform: `translate(-50%, -50%) rotate(${customization.rotation}deg)`,
     } : {};
 
@@ -167,13 +211,12 @@ function CustomElement({ id, type, customization, isActive, onClick, children }:
                 type === 'text' ? "text-center" : "",
                 isActive && "ring-2 ring-accent ring-dashed",
                 isDragging ? "cursor-grabbing" : "cursor-grab",
-                "mix-blend-multiply opacity-90 hover:opacity-100"
+                "mix-blend-multiply opacity-90 hover:opacity-100 p-2"
             )}
             style={{
                 left: `${customization.position.x}%`,
                 top: `${customization.position.y}%`,
                 transform: `translate(-50%, -50%)`,
-                transition: 'all 0.2s ease-out',
                 ...textStyles,
                 ...logoStyles,
             }}
