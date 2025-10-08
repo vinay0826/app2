@@ -238,7 +238,7 @@ export function CustomizationSidebar({
                 <Button asChild variant="outline" className="flex-1">
                     <label htmlFor="logo-upload" className="cursor-pointer flex items-center justify-center gap-2">
                         <Upload className="h-4 w-4" />
-                        <span>Upload Logo</span>
+                        <span>Upload Logo from Device</span>
                     </label>
                 </Button>
                 <Input id="logo-upload" type="file" accept="image/png, image/jpeg, image/svg+xml" className="hidden" onChange={handleLogoUpload}/>
