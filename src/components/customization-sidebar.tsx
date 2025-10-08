@@ -24,7 +24,7 @@ import {
 import { capModels } from "@/lib/data";
 import { getPlaceholderImage } from "@/lib/placeholder-images";
 import type { CustomizationState, SetCustomizationState } from "@/lib/types";
-import { Bold, Italic, RotateCcw, Upload } from "lucide-react";
+import { Bold, Italic, RotateCcw } from "lucide-react";
 import Image from "next/image";
 import { Tabs, TabsList, TabsTrigger } from "./ui/tabs";
 import { useToast } from "@/hooks/use-toast";
@@ -34,6 +34,12 @@ interface CustomizationSidebarProps {
   setCustomization: SetCustomizationState;
 }
 
+const availableLogos = [
+  '/logos/logo1.svg',
+  '/logos/logo2.svg',
+];
+
+
 export function CustomizationSidebar({
   customization,
   setCustomization,
@@ -42,44 +48,20 @@ export function CustomizationSidebar({
     const currentView = customization.capView;
     const currentCustoms = customization.customizationsByView[currentView];
 
-    const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-        if (e.target.files && e.target.files[0]) {
-            const file = e.target.files[0];
-            if (file.size > 2 * 1024 * 1024) { // 2MB limit
-              toast({
-                title: "File too large",
-                description: "Please upload a logo smaller than 2MB.",
-                variant: "destructive",
-              });
-              return;
-            }
-            const reader = new FileReader();
-            reader.onload = (event) => {
-                if (event.target?.result) {
-                    setCustomization((prev) => ({
-                      ...prev,
-                      customizationsByView: {
-                        ...prev.customizationsByView,
-                        [currentView]: {
-                          ...prev.customizationsByView[currentView],
-                          customLogo: {
-                            ...prev.customizationsByView[currentView].customLogo,
-                            src: event.target!.result as string,
-                          },
-                        },
-                      },
-                    }));
-                }
-            };
-            reader.onerror = () => {
-              toast({
-                title: "Upload Error",
-                description: "Could not read the selected file.",
-                variant: "destructive",
-              });
-            };
-            reader.readAsDataURL(file);
-        }
+    const handleLogoSelect = (logoSrc: string) => {
+      setCustomization((prev) => ({
+        ...prev,
+        customizationsByView: {
+          ...prev.customizationsByView,
+          [currentView]: {
+            ...prev.customizationsByView[currentView],
+            customLogo: {
+              ...prev.customizationsByView[currentView].customLogo,
+              src: logoSrc,
+            },
+          },
+        },
+      }));
     };
 
     const handleResetLogo = () => {
@@ -99,8 +81,6 @@ export function CustomizationSidebar({
           },
         },
       }));
-      const fileInput = document.getElementById('logo-upload') as HTMLInputElement;
-      if (fileInput) fileInput.value = '';
     }
 
   return (
@@ -234,14 +214,23 @@ export function CustomizationSidebar({
         <AccordionItem value="logo">
           <AccordionTrigger>Add Logo</AccordionTrigger>
           <AccordionContent className="space-y-4 pt-4">
+             <div className="space-y-2">
+                <Label>Choose a logo</Label>
+                <div className="flex flex-wrap gap-2">
+                  {availableLogos.map((logoSrc) => (
+                    <Button 
+                      key={logoSrc}
+                      variant={currentCustoms.customLogo.src === logoSrc ? 'secondary' : 'outline'}
+                      size="icon"
+                      className="h-16 w-16"
+                      onClick={() => handleLogoSelect(logoSrc)}
+                    >
+                      <Image src={logoSrc} alt={`logo preview`} width={40} height={40} className="p-1" />
+                    </Button>
+                  ))}
+                </div>
+             </div>
              <div className="flex gap-2">
-                <Button asChild variant="outline" className="flex-1">
-                    <label htmlFor="logo-upload" className="cursor-pointer flex items-center justify-center gap-2">
-                        <Upload className="h-4 w-4" />
-                        <span>Upload Logo from Device</span>
-                    </label>
-                </Button>
-                <Input id="logo-upload" type="file" accept="image/png, image/jpeg, image/svg+xml" className="hidden" onChange={handleLogoUpload}/>
                 <Button variant="ghost" size="icon" onClick={handleResetLogo} disabled={!currentCustoms.customLogo.src}>
                     <RotateCcw className="h-4 w-4"/>
                     <span className="sr-only">Reset Logo</span>
